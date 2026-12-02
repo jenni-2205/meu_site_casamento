@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Nosso Casamento · 27/03/2027{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <div class="sb-backdrop" id="sb-backdrop"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="Menu principal">
+      <div class="sb-head">
+        <a href="{{ url_for('home') }}" class="sb-brand">
+          <span class="sb-logo">{{ SVG.rings }}</span>
+          <span class="sb-brand-txt">Nosso Casamento</span>
+        </a>
+        <button type="button" class="sb-toggle" id="sb-toggle" title="Abrir/fechar menu" aria-label="Alternar menu">
+          ☰
+        </button>
+      </div>
+
+      <nav class="sb-nav">
+        <a class="sb-link {{ 'on' if not cur }}" href="{{ url_for('home') }}" title="Início">
+          <span class="sb-ico">{{ SVG.home }}</span>
+          <span class="sb-lbl">Início</span>
+        </a>
+
+        <div class="sb-div"><span>Planejamento</span></div>
+
+        {% for s in screens %}
+          <a class="sb-link {{ 'on' if cur == s.id }}" href="{{ url_for('tela', sid=s.id) }}" title="{{ s.name }}">
+            <span class="sb-ico">{{ s.type|icon_svg }}</span>
+            <span class="sb-lbl">{{ s.name }}</span>
+          </a>
+        {% endfor %}
+      </nav>
+
+      <div class="sb-foot">
+        <a class="sb-link" href="{{ url_for('portal_convidados') }}" target="_blank" title="Tela dos convidados">
+          <span class="sb-ico">{{ SVG.link }}</span>
+          <span class="sb-lbl">Tela convidados</span>
+        </a>
+      </div>
+    </aside>
+
+    <div class="content-area">
+      <header class="mobile-bar">
+        <button type="button" class="sb-mobile-btn" id="sb-mobile-open" aria-label="Abrir menu">
+          ☰ <span>Menu</span>
+        </button>
+        <span class="mobile-title">Nosso Casamento</span>
+      </header>
+
+      <div class="wrap">
+        {% block hero %}{% endblock %}
+        <main>{% block main %}{% endblock %}</main>
+
+        <footer class="app-signature" aria-label="Assinatura By Jennifer Silva">
+          <div class="sig-line"></div>
+          <div class="sig-badge">
+            <span class="sig-monogram">JS</span>
+            <span class="sig-divider"></span>
+            <span class="sig-by">By</span>
+            <span class="sig-name">Jennifer Silva</span>
+          </div>
+          <div class="sig-line"></div>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="dlg">
+    <form method="post" id="dlg-form" enctype="multipart/form-data">
+      <h3 id="dlg-title"></h3>
+      <div id="dlg-fields"></div>
+      <div class="btns">
+        <button class="btn">Salvar</button>
+        <button class="btn ghost" type="button" data-act="cancel">Cancelar</button>
+        <span class="sp"></span>
+        <button class="btn ghost" id="dlg-del" hidden formnovalidate>Excluir</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const TYPES = {{ types|tojson }};
+
+    (function() {
+      const shell = document.getElementById('app-shell');
+      const toggleBtn = document.getElementById('sb-toggle');
+      const mobileOpenBtn = document.getElementById('sb-mobile-open');
+      const backdrop = document.getElementById('sb-backdrop');
+
+      if (window.innerWidth > 900 && localStorage.getItem('sb_collapsed') === '1') {
+        shell.classList.add('collapsed');
+      }
+
+      toggleBtn?.addEventListener('click', () => {
+        if (window.innerWidth <= 900) {
+          shell.classList.remove('mobile-open');
+        } else {
+          shell.classList.toggle('collapsed');
+          localStorage.setItem('sb_collapsed', shell.classList.contains('collapsed') ? '1' : '0');
+        }
+      });
+
+      mobileOpenBtn?.addEventListener('click', () => shell.classList.add('mobile-open'));
+      backdrop?.addEventListener('click', () => shell.classList.remove('mobile-open'));
+
+      document.addEventListener('click', (e) => {
+        const coupleBtn = e.target.closest('[data-act="couple"]');
+        if (coupleBtn) {
+          const cfg = JSON.parse(coupleBtn.dataset.cfg || '{}');
+          setTimeout(() => {
+            const form = document.getElementById('dlg-form');
+            if (form) form.enctype = 'multipart/form-data';
+            const fields = document.getElementById('dlg-fields');
+            if (!fields || fields.querySelector('[name="bg_file"]')) return;
+            fields.insertAdjacentHTML('beforeend', `
+              <label>Foto do casal (galeria ou câmera do celular)
+                <input type="file" name="bg_file" accept="image/*">
+              </label>
+              <label>Ou endereço / link da foto
+                <input type="text" name="bg_photo" id="dlg-bg-photo" value="${cfg.bg_photo || ''}" placeholder="https://...">
+              </label>
+              ${cfg.bg_photo ? '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--late-ink);font-weight:600"><input type="checkbox" name="remove_photo" id="dlg-rem-photo" value="1" style="width:auto;margin:0"> Remover foto atual</label>' : ''}
+            `);
+            document.getElementById('dlg-rem-photo')?.addEventListener('change', (ev) => {
+              if (ev.target.checked) {
+                const inp = document.getElementById('dlg-bg-photo');
+                if (inp) inp.value = '';
+              }
+            });
+          }, 0);
+        }
+
+        const scrBtn = e.target.closest('[data-act="screen"]');
+        if (scrBtn) {
+          setTimeout(() => {
+            const iconInput = document.querySelector('#dlg-fields [name="icon"]');
+            if (iconInput) iconInput.closest('label')?.remove();
+            const delBtn = document.getElementById('dlg-del');
+            if (delBtn) delBtn.hidden = true;
+          }, 0);
+        }
+      });
+    })();
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block title %}Editar Tela dos Convidados · Nosso Casamento{% endblock %}
+
+{% block main %}
+{% set cur_mode = cfg.hero_mode or ('single' if cfg.bg_photo else 'palette') %}
+
+<div class="sh">
+  <h2><span class="title-ico">{{ SVG.edit }}</span> Personalizar Tela dos Convidados</h2>
+  <div class="btns">
+    {% if guest_sid %}
+      <a class="btn ghost" href="{{ url_for('tela', sid=guest_sid) }}">← Voltar para Convidados</a>
+    {% endif %}
+    <a class="btn" href="{{ url_for('portal_convidados') }}" target="_blank">Visualizar tela dos convidados ↗</a>
+  </div>
+</div>
+
+{% if ok == 'saved' %}
+  <div class="banner-ok">Configurações do topo e paleta atualizadas!</div>
+{% elif ok == 'added' %}
+  <div class="banner-ok">Novo item adicionado à tela dos convidados!</div>
+{% elif ok == 'deleted' %}
+  <div class="banner-ok">Item removido da tela dos convidados.</div>
+{% endif %}
+
+<div class="editor-grid">
+  <!-- Coluna 1: Estilo do Topo (Paleta / Foto Única / Várias Fotos) & Textos -->
+  <section class="card">
+    <div class="sec" style="margin-top:0">Estilo Visual do Topo</div>
+    <form method="post" action="{{ url_for('portal_config') }}" enctype="multipart/form-data" id="cfg-portal-form">
+      <input type="hidden" name="hero_mode" id="hero-mode-input" value="{{ cur_mode }}">
+
+      <div class="gift-tabs" style="margin-bottom:16px">
+        <button type="button" class="gtab {{ 'on' if cur_mode == 'palette' }}" data-hmode="palette">
+          Apenas cores da paleta
+        </button>
+        <button type="button" class="gtab {{ 'on' if cur_mode == 'single' }}" data-hmode="single">
+          Foto única
+        </button>
+        <button type="button" class="gtab {{ 'on' if cur_mode == 'collage' }}" data-hmode="collage">
+          Várias fotos juntas
+        </button>
+      </div>
+
+      <!-- Opção 1: Apenas Paleta -->
+      <div id="panel-mode-palette" style="{{ '' if cur_mode == 'palette' else 'display:none' }}">
+        <div class="palette-preview-card">
+          <div class="palette-swatches">
+            <span style="background:#1B241A" title="Verde Floresta"></span>
+            <span style="background:#2C362B" title="Verde Musgo"></span>
+            <span style="background:#3F523D" title="Eucalipto"></span>
+            <span style="background:#E8EFE6" title="Sálvia Suave"></span>
+            <span style="background:#C2A878" title="Dourado Champagne"></span>
+          </div>
+          <small style="color:var(--mid);display:block;margin-top:8px;">
+            O cabeçalho exibirá o degradê botânico exclusivo da paleta sem nenhuma imagem de fundo.
+          </small>
+        </div>
+      </div>
+
+      <!-- Opção 2: Foto Única -->
+      <div id="panel-mode-single" style="{{ '' if cur_mode == 'single' else 'display:none' }}">
+        <label>Escolher foto do celular ou computador
+          <input type="file" name="bg_file" id="cfg-bg-file" accept="image/*">
+          <small id="cfg-file-name" class="field-hint" style="color:var(--acc)"></small>
+        </label>
+
+        <label>Ou endereço / link da foto
+          <input type="text" name="bg_photo" id="cfg-bg-photo" value="{{ cfg.bg_photo or '' }}" placeholder="https://...">
+        </label>
+
+        {% if cfg.bg_photo %}
+          <div class="current-photo-box">
+            <img src="{{ cfg.bg_photo }}" alt="Foto atual">
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0;color:var(--late-ink);font-weight:600;">
+              <input type="checkbox" name="remove_photo" id="cfg-remove-photo" value="1" style="width:auto;margin:0">
+              Remover foto atual
+            </label>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Opção 3: Várias Fotos Juntas (Mosaico) -->
+      <div id="panel-mode-collage" style="{{ '' if cur_mode == 'collage' else 'display:none' }}">
+        <label>Selecionar várias fotos juntas (galeria ou computador)
+          <input type="file" name="collage_files" id="cfg-collage-files" accept="image/*" multiple>
+          <small id="cfg-collage-hint" class="field-hint" style="color:var(--acc)">Você pode selecionar de 2 a 8 fotos de uma vez.</small>
+        </label>
+
+        <label>Ou colar links de fotos (um por linha, opcional)
+          <textarea name="collage_urls" rows="2" style="min-height:64px" placeholder="https://..."></textarea>
+        </label>
+
+        {% if cfg.hero_collage %}
+          <div class="collage-thumbs-box">
+            <div class="collage-thumbs-grid">
+              {% for img_u in cfg.hero_collage %}
+                <img src="{{ img_u }}" alt="Foto {{ loop.index }}">
+              {% endfor %}
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:10px 0 0;color:var(--late-ink);font-weight:600;">
+              <input type="checkbox" name="clear_collage" value="1" style="width:auto;margin:0">
+              Limpar todas as fotos do mosaico ao salvar
+            </label>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="sec">Textos Principais</div>
+
+      <label>Subtítulo superior (acima dos nomes dos noivos)
+        <input type="text" name="guest_eyebrow" value="{{ cfg.guest_eyebrow or '' }}">
+      </label>
+
+      <label>Título da área de Confirmação de Presença
+        <input type="text" name="guest_rsvp_title" value="{{ cfg.guest_rsvp_title or '' }}">
+      </label>
+
+      <label>Descrição da Confirmação de Presença
+        <input type="text" name="guest_rsvp_desc" value="{{ cfg.guest_rsvp_desc or '' }}">
+      </label>
+
+      <label>Título da área de Lista de Presentes
+        <input type="text" name="guest_gift_title" value="{{ cfg.guest_gift_title or '' }}">
+      </label>
+
+      <label>Descrição da Lista de Presentes
+        <input type="text" name="guest_gift_desc" value="{{ cfg.guest_gift_desc or '' }}">
+      </label>
+
+      <button type="submit" class="btn" id="btn-save-cfg" style="width:100%">Salvar configurações principais</button>
+    </form>
+  </section>
+
+  <!-- Coluna 2: Adicionar Novos Textos, Fotos e Campos -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <section class="card">
+      <div class="sec" style="margin-top:0">Adicionar Novo Elemento à Tela</div>
+      <p class="muted-p">Adicione avisos (endereço, traje, horário), fotos extras ou novos campos no formulário de confirmação.</p>
+
+      <div class="gift-tabs" style="margin-bottom:16px">
+        <button type="button" class="gtab on" data-btype="text">＋ Texto / Aviso</button>
+        <button type="button" class="gtab" data-btype="photo">＋ Foto / Imagem</button>
+        <button type="button" class="gtab" data-btype="field">＋ Campo no Formulário</button>
+      </div>
+
+      <form method="post" action="{{ url_for('portal_bloco_novo') }}" enctype="multipart/form-data" id="new-block-form">
+        <input type="hidden" name="kind" id="block-kind" value="text">
+
+        <label id="lbl-block-title">Título do aviso / seção *
+          <input type="text" name="title" id="inp-block-title" placeholder="Ex: Dress Code, Local da Cerimônia…" required>
+        </label>
+
+        <div id="wrap-block-photo" style="display:none">
+          <label>Escolher foto do celular ou computador *
+            <input type="file" name="media_file" id="inp-media-file" accept="image/*">
+            <small id="block-file-name" class="field-hint" style="color:var(--acc)"></small>
+          </label>
+          <label>Ou link da imagem
+            <input type="text" name="media_url" id="inp-media-url" placeholder="https://...">
+          </label>
+        </div>
+
+        <div id="wrap-block-content">
+          <label id="lbl-block-content">Texto / Mensagem
+            <textarea name="content" rows="3" style="min-height:95px" placeholder="Escreva os detalhes para os convidados…"></textarea>
+          </label>
+        </div>
+
+        <div id="wrap-block-req" style="display:none">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input type="checkbox" name="required" value="1" style="width:auto;margin:0"> Campo obrigatório para o convidado
+          </label>
+        </div>
+
+        <button type="submit" class="btn" id="btn-submit-block" style="width:100%">Adicionar à tela dos convidados</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="sec" style="margin-top:0">Elementos Adicionados ({{ blocks|length }})</div>
+      {% for b in blocks %}
+        <div class="row">
+          <div class="tx">
+            <b>
+              {% if b.kind == 'text' %}[Texto] {% elif b.kind == 'photo' %}[Foto] {% else %}[Campo RSVP] {% endif %}
+              {{ b.title or 'Sem título' }}
+            </b>
+            <small>{{ b.content or b.media_url }}</small>
+          </div>
+          <form method="post" action="{{ url_for('portal_bloco_excluir', bid=b.id) }}">
+            <button type="submit" class="btn ghost" style="padding:6px 12px; font-size:12px;">Remover</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="empty">Nenhum texto, foto ou campo extra adicionado ainda.</div>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-hmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-hmode]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const mode = btn.dataset.hmode;
+      document.getElementById('hero-mode-input').value = mode;
+      document.getElementById('panel-mode-palette').style.display = mode === 'palette' ? 'block' : 'none';
+      document.getElementById('panel-mode-single').style.display = mode === 'single' ? 'block' : 'none';
+      document.getElementById('panel-mode-collage').style.display = mode === 'collage' ? 'block' : 'none';
+    });
+  });
+
+  document.getElementById('cfg-bg-file')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    const hint = document.getElementById('cfg-file-name');
+    if (f && hint) hint.textContent = 'Arquivo selecionado: ' + f.name;
+    const rem = document.getElementById('cfg-remove-photo');
+    if (rem) rem.checked = false;
+  });
+
+  document.getElementById('cfg-remove-photo')?.addEventListener('change', (e) => {
+    if (e.target.checked) {
+      const inp = document.getElementById('cfg-bg-photo');
+      if (inp) inp.value = '';
+    }
+  });
+
+  document.getElementById('cfg-collage-files')?.addEventListener('change', (e) => {
+    const count = e.target.files?.length || 0;
+    const hint = document.getElementById('cfg-collage-hint');
+    if (count > 0 && hint) hint.textContent = `${count} foto(s) selecionada(s) para enviar.`;
+  });
+
+  document.getElementById('inp-media-file')?.addEventListener('change', (e) => {
+    const f = e.target.files?.[0];
+    const hint = document.getElementById('block-file-name');
+    if (f && hint) hint.textContent = 'Arquivo selecionado: ' + f.name;
+  });
+
+  document.querySelectorAll('[data-btype]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-btype]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const kind = btn.dataset.btype;
+      document.getElementById('block-kind').value = kind;
+
+      const inpTitle = document.getElementById('inp-block-title');
+      const lblTitle = document.getElementById('lbl-block-title').firstChild;
+      const lblContent = document.getElementById('lbl-block-content').firstChild;
+      const wrapPhoto = document.getElementById('wrap-block-photo');
+      const wrapReq = document.getElementById('wrap-block-req');
+
+      wrapPhoto.style.display = kind === 'photo' ? 'block' : 'none';
+      wrapReq.style.display = kind === 'field' ? 'block' : 'none';
+      inpTitle.required = (kind !== 'photo');
+
+      if (kind === 'text') {
+        lblTitle.textContent = 'Título do aviso / seção *';
+        lblContent.textContent = 'Texto / Mensagem';
+      } else if (kind === 'photo') {
+        lblTitle.textContent = 'Título ou legenda da foto (opcional)';
+        lblContent.textContent = 'Descrição complementar (opcional)';
+      } else {
+        lblTitle.textContent = 'Nome do campo (Ex: Restrição alimentar, Música favorita) *';
+        lblContent.textContent = 'Texto de exemplo dentro do campo (placeholder)';
+      }
+    });
+  });
+
+  document.getElementById('cfg-portal-form')?.addEventListener('submit', () => {
+    const btn = document.getElementById('btn-save-cfg');
+    if (btn) btn.textContent = 'Salvando…';
+  });
+
+  document.getElementById('new-block-form')?.addEventListener('submit', () => {
+    const btn = document.getElementById('btn-submit-block');
+    if (btn) btn.textContent = 'Enviando…';
+  });
+</script>
+{% endblock %}

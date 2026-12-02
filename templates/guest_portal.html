@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ cfg.a or "Noivos" }} & {{ cfg.b or "Você" }} · Nosso Casamento</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="guest-page">
+
+  {% set hero_mode = cfg.hero_mode or ('single' if cfg.bg_photo else 'palette') %}
+  {% set collage_photos = cfg.hero_collage or [] %}
+
+  <!-- Cabeçalho Botânico: Apenas Paleta / Foto Única / Várias Fotos Juntas -->
+  <header class="gp-hero {{ 'has-photo' if hero_mode == 'single' and cfg.bg_photo }} {{ 'has-collage' if hero_mode == 'collage' and collage_photos }}"
+          {% if hero_mode == 'single' and cfg.bg_photo %}style="--hero-bg: url('{{ cfg.bg_photo }}')"{% endif %}>
+
+    {% if hero_mode == 'collage' and collage_photos %}
+      <div class="gp-hero-collage" style="--cols: {{ [collage_photos|length, 4]|min }}">
+        {% for p in collage_photos %}
+          <div class="gp-collage-tile" style="background-image: url('{{ p }}')"></div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="gp-hero-container">
+      <div class="gp-hero-info">
+        <span class="gp-pill-eyebrow">{{ cfg.guest_eyebrow or "Save the Date · Celebração" }}</span>
+        <h1>{{ cfg.a or "Noivo(a)" }} <em>&</em> {{ cfg.b or "Noivo(a)" }}</h1>
+
+        {% if longdate or cfg.place %}
+          <div class="gp-meta-bar">
+            {% if longdate %}<span>{{ longdate }}</span>{% endif %}
+            {% if longdate and cfg.place %}<span class="gp-dot">✦</span>{% endif %}
+            {% if cfg.place %}<span>{{ cfg.place }}</span>{% endif %}
+          </div>
+        {% endif %}
+
+        {% if cfg.note %}
+          <p class="gp-quote">“{{ cfg.note }}”</p>
+        {% endif %}
+
+        <div class="gp-hero-cta">
+          <a href="#rsvp" class="btn gp-btn-primary">Confirmar minha presença</a>
+          <a href="#presentes" class="btn gp-btn-outline">Explorar lista de presentes</a>
+        </div>
+      </div>
+
+      <div class="gp-cd-card">
+        <span class="gp-cd-label">Faltam apenas</span>
+        {% if days > 0 %}
+          <div class="gp-cd-grid">
+            <div class="gp-cd-unit">
+              <b>{{ days }}</b>
+              <span>dias</span>
+            </div>
+            <div class="gp-cd-divider"></div>
+            <div class="gp-cd-unit">
+              <b>{{ days // 7 }}</b>
+              <span>semanas</span>
+            </div>
+            <div class="gp-cd-divider"></div>
+            <div class="gp-cd-unit">
+              <b>{{ days % 7 }}</b>
+              <span>dias avulsos</span>
+            </div>
+          </div>
+        {% elif days == 0 %}
+          <div class="gp-cd-single">É hoje!</div>
+        {% else %}
+          <div class="gp-cd-single">Casados</div>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="gp-main">
+    {% if ok == 'rsvp' %}
+      <div class="banner-ok gp-banner">
+        <strong>Presença registrada!</strong> Muito obrigado por confirmar. Estamos ansiosos para celebrar com você.
+      </div>
+    {% elif ok == 'gift' %}
+      <div class="banner-ok gp-banner">
+        <strong>Presente confirmado em seu nome!</strong> Muito obrigado pelo carinho e generosidade.
+      </div>
+    {% elif err == 'not_listed' %}
+      <div class="banner-err gp-banner">
+        <strong>Nome não encontrado na lista de convidados.</strong> Por favor, selecione seu nome exatamente como consta na lista oficial.
+      </div>
+    {% elif err == 'comp_not_listed' %}
+      <div class="banner-err gp-banner">
+        <strong>Acompanhante não encontrado na lista.</strong> Apenas pessoas cadastradas na lista oficial podem ser adicionadas como acompanhantes.
+      </div>
+    {% endif %}
+
+    <!-- Blocos Extras (Textos e Fotos adicionados pelo editor) -->
+    {% if content_blocks %}
+      <section class="gp-custom-blocks">
+        {% for b in content_blocks %}
+          {% if b.kind == 'photo' %}
+            <figure class="gp-photo-block">
+              <div class="gp-photo-frame" style="--photo-bg: url('{{ b.media_url }}')">
+                <img src="{{ b.media_url }}" alt="{{ b.title or 'Foto do casamento' }}" onload="checkPhotoRatio(this)">
+              </div>
+              {% if b.title or b.content %}
+                <figcaption>
+                  {% if b.title %}<strong>{{ b.title }}</strong>{% endif %}
+                  {% if b.content %}<span>{{ b.content }}</span>{% endif %}
+                </figcaption>
+              {% endif %}
+            </figure>
+          {% else %}
+            <div class="gp-text-block">
+              {% if b.title %}<h3>{{ b.title }}</h3>{% endif %}
+              {% if b.content %}<p>{{ b.content }}</p>{% endif %}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    <!-- 1º PASSO: CONFIRMAÇÃO DE PRESENÇA -->
+    <section class="gp-rsvp-section" id="rsvp">
+      <div class="gp-rsvp-panel gp-rsvp-wide">
+        <div class="gp-rsvp-head">
+          <span class="gp-step-tag">Passo 01</span>
+          <h2>{{ cfg.guest_rsvp_title or "Confirmação de Presença" }}</h2>
+          <p>{{ cfg.guest_rsvp_desc or "Preencha seus dados abaixo para confirmar sua ida ao evento." }}</p>
+        </div>
+
+        <form method="post" action="{{ url_for('portal_rsvp') }}" class="gp-rsvp-body" id="rsvp-form">
+          <input type="hidden" name="companions_synced" id="companions-synced" value="0">
+
+          <div class="gp-form-grid">
+            <div class="rsvp-autocomplete-wrap">
+              <label style="margin-bottom:0">
+                Seu nome completo *
+                <input type="text" name="name" id="rsvp-main-name"
+                       placeholder="Digite seu nome para buscar na lista…" autocomplete="off" required>
+              </label>
+              <div id="rsvp-suggestions" class="rsvp-suggestions-box hidden" role="listbox"></div>
+              <small id="rsvp-name-hint" class="field-hint"></small>
+            </div>
+
+            <div>
+              <label style="margin-bottom:5px">Você poderá comparecer?</label>
+              <div class="rsvp-choice" style="margin:0">
+                <label class="choice-pill">
+                  <input type="radio" name="status" value="Confirmado" checked>
+                  <span>Sim, eu vou</span>
+                </label>
+                <label class="choice-pill">
+                  <input type="radio" name="status" value="Não vem">
+                  <span>Não poderei ir</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          {% if field_blocks %}
+            <div class="gp-form-grid" style="margin-top:8px">
+              {% for fb in field_blocks %}
+                <label>
+                  {{ fb.title }}{% if fb.required %} *{% endif %}
+                  <input type="text" name="extra_field_{{ fb.id }}" placeholder="{{ fb.content or '' }}" {% if fb.required %}required{% endif %}>
+                </label>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          <!-- Acompanhantes (sempre visível, preenchido automaticamente ao selecionar o convidado) -->
+          <div class="companions-box" id="companions-section">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+              <label style="margin:0;font-weight:700;color:var(--acc-deep);">
+                Acompanhantes do seu convite
+              </label>
+              <small style="color:var(--soft);">Clique em <b>✕ Retirar</b> caso algum acompanhante não vá</small>
+            </div>
+
+            <div id="companions-list" class="gp-comp-grid">
+              <small id="companions-empty-msg" style="color:var(--soft);grid-column:1/-1;">
+                Selecione seu nome acima para carregar seus acompanhantes automaticamente (ou adicione abaixo).
+              </small>
+            </div>
+
+            <button type="button" class="btn ghost" id="add-companion-btn" style="font-size:13px;margin-top:10px;">
+              ＋ Adicionar acompanhante da lista
+            </button>
+          </div>
+
+          <button type="submit" class="btn gp-submit-btn">
+            Enviar confirmação de presença
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2º PASSO: LISTA DE PRESENTES -->
+    <section class="gp-gifts-area" id="presentes">
+      <div class="gp-gifts-banner">
+        <div>
+          <span class="gp-step-tag">Passo 02</span>
+          <h2>{{ cfg.guest_gift_title or "Lista de Presentes" }}</h2>
+          <p>{{ cfg.guest_gift_desc or "Escolha um item da lista ou adicione um presente especial de sua preferência." }}</p>
+        </div>
+
+        <button type="button" class="btn gp-btn-primary" onclick="document.getElementById('extra-gift-dlg').showModal()">
+          ＋ Presente fora da lista
+        </button>
+      </div>
+
+      <div class="gp-toolbar">
+        {% if gift_screens|length > 1 %}
+          <div class="gift-tabs" role="tablist">
+            {% for gs in gift_screens %}
+              <button type="button" class="gtab {{ 'on' if loop.first }}" data-target="list-{{ gs['id'] }}">
+                {{ gs['name'] }}
+              </button>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="gp-search-wrap">
+          <input type="search" id="gift-search" class="gift-search" placeholder="Buscar item na lista…">
+        </div>
+      </div>
+
+      {% if gift_screens %}
+        {% for gs in gift_screens %}
+          {% set lista_itens = gs['items'] %}
+          <div class="gift-panel {{ 'hidden' if not loop.first }}" id="list-{{ gs['id'] }}">
+            {% if gift_screens|length == 1 %}
+              <div class="sec" style="margin-top:0">{{ gs['name'] }}</div>
+            {% endif %}
+
+            <div class="gp-cards-grid">
+              {% for i in lista_itens %}
+                {% set item_link = (i.link or '')|string %}
+                {% set item_name = (i.name or '')|string %}
+                <article class="gp-gift-card {{ 'is-reserved' if i.status == 'Reservado' }}" data-name="{{ item_name|lower }}">
+                  <div class="gp-card-top">
+                    <div class="gp-card-badges">
+                      {% if i.status == 'Quero' %}
+                        <span class="gp-badge avail">Disponível</span>
+                      {% else %}
+                        <span class="gp-badge taken">Já escolhido</span>
+                      {% endif %}
+                      {% if (i.qty or 1)|int > 1 %}
+                        <span class="gp-badge qty">{{ i.qty }} un.</span>
+                      {% endif %}
+                    </div>
+
+                    <h3>{{ item_name }}</h3>
+
+                    <div class="gp-card-meta">
+                      {% if i.price %}
+                        <span class="gp-price">{{ i.price|brl }}</span>
+                      {% endif %}
+                      {% if item_link %}
+                        {% if item_link|is_url %}
+                          <a href="{{ item_link|fix_url }}" target="_blank" rel="noopener noreferrer" class="gp-store-btn">
+                            Ver sugestão na loja ↗
+                          </a>
+                        {% else %}
+                          <span class="gp-note-txt">{{ item_link }}</span>
+                        {% endif %}
+                      {% endif %}
+                    </div>
+                  </div>
+
+                  <div class="gp-card-foot">
+                    {% if i.status == 'Quero' %}
+                      <button type="button" class="btn js-reserve-btn" style="width:100%"
+                              data-url="{{ url_for('portal_reservar_presente', iid=i.id) }}"
+                              data-name="{{ item_name }}">
+                        Presentear este item
+                      </button>
+                    {% else %}
+                      <button type="button" class="btn ghost" style="width:100%; opacity:0.65; cursor:default" disabled>
+                        Presente já reservado
+                      </button>
+                    {% endif %}
+                  </div>
+                </article>
+              {% else %}
+                <div class="empty" style="grid-column: 1 / -1">
+                  Todos os itens desta lista já foram escolhidos! Você ainda pode usar o botão <b>“＋ Presente fora da lista”</b>.
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty">
+          Nenhuma lista pré-definida está aberta no momento, mas você pode registrar um presente usando o botão <b>“＋ Presente fora da lista”</b> acima.
+        </div>
+      {% endif %}
+    </section>
+
+    <footer class="app-signature" aria-label="Assinatura By Jennifer Silva">
+      <div class="sig-line"></div>
+      <div class="sig-badge">
+        <span class="sig-monogram">JS</span>
+        <span class="sig-divider"></span>
+        <span class="sig-by">By</span>
+        <span class="sig-name">Jennifer Silva</span>
+      </div>
+      <div class="sig-line"></div>
+    </footer>
+  </main>
+
+  <!-- Modal: Reservar item da lista -->
+  <dialog id="gift-dlg">
+    <form method="post" id="gift-form">
+      <span class="gp-step-tag dark" style="margin-bottom:6px">Confirmar presente</span>
+      <h3 id="gift-dlg-title" style="margin-bottom:6px">Presentear</h3>
+      <p class="muted-p">Para sabermos quem nos presenteou, informe seu nome abaixo antes de confirmar:</p>
+      <label>
+        Seu nome completo *
+        <input type="text" name="who" id="gift-who-input" placeholder="Ex: Ana Paula e Marcos" required>
+      </label>
+      <div class="btns">
+        <button type="submit" class="btn">Confirmar presente</button>
+        <button type="button" class="btn ghost" onclick="document.getElementById('gift-dlg').close()">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Presente fora da lista -->
+  <dialog id="extra-gift-dlg">
+    <form method="post" action="{{ url_for('portal_presente_extra') }}">
+      <span class="gp-step-tag dark" style="margin-bottom:6px">Presente livre</span>
+      <h3 style="margin-bottom:6px">Presente fora da lista</h3>
+      <p class="muted-p">Quer nos presentear com algo diferente? Informe seu nome e o item escolhido:</p>
+      <label>
+        Seu nome completo *
+        <input type="text" name="who" placeholder="Ex: Tia Maria e João" required>
+      </label>
+      <label>
+        Qual presente você vai dar? *
+        <input type="text" name="name" placeholder="Ex: Cafeteira Expresso" required>
+      </label>
+      {% if gift_screens|length > 1 %}
+        <label>
+          Para qual lista?
+          <select name="screen_id">
+            {% for gs in gift_screens %}
+              <option value="{{ gs['id'] }}">{{ gs['name'] }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      {% endif %}
+      <label>
+        Observação ou link (opcional)
+        <input type="text" name="note" placeholder="Ex: Cor inox, 110v…">
+      </label>
+      <div class="btns">
+        <button type="submit" class="btn">Registrar presente</button>
+        <button type="button" class="btn ghost" onclick="document.getElementById('extra-gift-dlg').close()">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    function checkPhotoRatio(img) {
+      const frame = img.closest('.gp-photo-frame');
+      if (!frame || !img.naturalWidth || !img.naturalHeight) return;
+      const ratio = img.naturalWidth / img.naturalHeight;
+      if (ratio < 1.25) {
+        frame.classList.add('is-portrait-fit');
+      } else {
+        frame.classList.remove('is-portrait-fit');
+      }
+    }
+
+    document.querySelectorAll('.gp-photo-frame img').forEach(img => {
+      if (img.complete) checkPhotoRatio(img);
+    });
+
+    const AUTHORIZED_NAMES = {{ authorized_names|tojson }};
+    const GUEST_COMPANIONS_MAP = {{ (guest_companions_map or {})|tojson }};
+
+    const norm = (s) => (s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+
+    const AUTHORIZED_MAP = new Map();
+    AUTHORIZED_NAMES.forEach(n => AUTHORIZED_MAP.set(norm(n), n));
+
+    const mainNameInput = document.getElementById('rsvp-main-name');
+    const mainNameHint = document.getElementById('rsvp-name-hint');
+    const suggestionsBox = document.getElementById('rsvp-suggestions');
+    const compList = document.getElementById('companions-list');
+    const compSyncedInput = document.getElementById('companions-synced');
+
+    function createCompanionRow(value = '', isAutoLoaded = false) {
+      const emptyMsg = document.getElementById('companions-empty-msg');
+      if (emptyMsg) emptyMsg.remove();
+
+      const row = document.createElement('div');
+      row.className = 'comp-input-row comp-removable-card';
+      row.innerHTML = `
+        <input type="text" name="companions[]" value="${value.replace(/"/g, '"')}"
+               placeholder="Nome do acompanhante na lista" autocomplete="off" ${isAutoLoaded ? 'readonly' : 'required'}>
+        <button type="button" class="comp-remove-btn" title="Retirar acompanhante">✕ Retirar</button>
+      `;
+
+      const inp = row.querySelector('input');
+      if (!isAutoLoaded) {
+        inp.addEventListener('input', () => {
+          const q = norm(inp.value);
+          if (!q || AUTHORIZED_MAP.has(q)) {
+            inp.setCustomValidity('');
+          } else {
+            inp.setCustomValidity('Digite o nome completo de alguém que esteja na lista oficial.');
+          }
+        });
+      }
+
+      row.querySelector('.comp-remove-btn').addEventListener('click', () => {
+        row.remove();
+        if (!compList.querySelector('.comp-input-row')) {
+          compList.innerHTML = '<small id="companions-empty-msg" style="color:var(--soft);grid-column:1/-1;">Nenhum acompanhante selecionado para confirmação.</small>';
+        }
+      });
+
+      compList.appendChild(row);
+      return inp;
+    }
+
+    function renderCompanionsFor(officialName) {
+      const exactKey = (officialName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      let comps = GUEST_COMPANIONS_MAP[exactKey];
+      if (!comps) {
+        const noAccentKey = norm(officialName);
+        for (const [k, v] of Object.entries(GUEST_COMPANIONS_MAP)) {
+          if (norm(k) === noAccentKey) {
+            comps = v;
+            break;
+          }
+        }
+      }
+      comps = comps || [];
+
+      compList.innerHTML = '';
+      compSyncedInput.value = '1';
+
+      if (!comps.length) {
+        compList.innerHTML = '<small id="companions-empty-msg" style="color:var(--soft);grid-column:1/-1;">Você não possui acompanhantes pré-cadastrados (se precisar, adicione no botão abaixo).</small>';
+        return;
+      }
+
+      comps.forEach(compName => createCompanionRow(compName, true));
+    }
+
+    document.getElementById('add-companion-btn')?.addEventListener('click', () => {
+      compSyncedInput.value = '1';
+      const inp = createCompanionRow('', false);
+      inp.focus();
+    });
+
+    function selectGuestName(officialName) {
+      mainNameInput.value = officialName;
+      mainNameInput.setCustomValidity('');
+      mainNameHint.textContent = 'Convidado selecionado na lista oficial.';
+      mainNameHint.style.color = '#2C362B';
+      suggestionsBox.classList.add('hidden');
+      renderCompanionsFor(officialName);
+    }
+
+    function updateSuggestions() {
+      const raw = mainNameInput.value;
+      const q = norm(raw);
+
+      if (!q) {
+        suggestionsBox.classList.add('hidden');
+        compList.innerHTML = '<small id="companions-empty-msg" style="color:var(--soft);grid-column:1/-1;">Selecione seu nome acima para carregar seus acompanhantes automaticamente (ou adicione abaixo).</small>';
+        compSyncedInput.value = '0';
+        mainNameHint.textContent = '';
+        mainNameInput.setCustomValidity('');
+        return;
+      }
+
+      if (AUTHORIZED_MAP.has(q)) {
+        const exact = AUTHORIZED_MAP.get(q);
+        mainNameInput.setCustomValidity('');
+        mainNameHint.textContent = 'Nome encontrado na lista oficial.';
+        mainNameHint.style.color = '#2C362B';
+        renderCompanionsFor(exact);
+      } else {
+        mainNameInput.setCustomValidity('Selecione seu nome na lista de sugestões.');
+        compSyncedInput.value = '0';
+      }
+
+      const tokens = q.split(' ');
+      const matches = AUTHORIZED_NAMES.filter(name => {
+        const nn = norm(name);
+        return tokens.every(t => nn.includes(t));
+      }).slice(0, 8);
+
+      if (matches.length && !(matches.length === 1 && norm(matches[0]) === q)) {
+        suggestionsBox.innerHTML = '';
+        matches.forEach(matchName => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'rsvp-suggestion-item';
+          item.textContent = matchName;
+          item.addEventListener('click', () => selectGuestName(matchName));
+          suggestionsBox.appendChild(item);
+        });
+        suggestionsBox.classList.remove('hidden');
+        if (!AUTHORIZED_MAP.has(q)) {
+          mainNameHint.textContent = 'Clique no seu nome na lista acima para continuar.';
+          mainNameHint.style.color = '#4B534A';
+        }
+      } else {
+        suggestionsBox.classList.add('hidden');
+        if (!AUTHORIZED_MAP.has(q)) {
+          mainNameHint.textContent = 'Nenhum nome semelhante encontrado na lista.';
+          mainNameHint.style.color = '#B84A39';
+        }
+      }
+    }
+
+    mainNameInput?.addEventListener('input', updateSuggestions);
+    mainNameInput?.addEventListener('focus', updateSuggestions);
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.rsvp-autocomplete-wrap')) {
+        suggestionsBox?.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('rsvp-form')?.addEventListener('submit', (e) => {
+      const q = norm(mainNameInput.value);
+      if (!AUTHORIZED_MAP.has(q)) {
+        e.preventDefault();
+        mainNameInput.reportValidity();
+        return;
+      }
+      mainNameInput.value = AUTHORIZED_MAP.get(q);
+
+      let compsOk = true;
+      compList.querySelectorAll('input[name="companions[]"]').forEach(inp => {
+        const cq = norm(inp.value);
+        if (!AUTHORIZED_MAP.has(cq)) {
+          inp.setCustomValidity('Este acompanhante não consta na lista oficial.');
+          compsOk = false;
+        } else {
+          inp.setCustomValidity('');
+          inp.value = AUTHORIZED_MAP.get(cq);
+        }
+      });
+
+      if (!compsOk) {
+        e.preventDefault();
+        compList.querySelector('input:invalid')?.reportValidity();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.js-reserve-btn');
+      if (!btn) return;
+
+      const dlg = document.getElementById('gift-dlg');
+      const form = document.getElementById('gift-form');
+      const title = document.getElementById('gift-dlg-title');
+      const inp = document.getElementById('gift-who-input');
+
+      form.action = btn.dataset.url;
+      title.textContent = btn.dataset.name;
+      if (inp) inp.value = '';
+
+      if (dlg?.showModal) dlg.showModal();
+      else dlg?.setAttribute('open', '');
+      setTimeout(() => inp?.focus(), 60);
+    });
+
+    document.querySelectorAll('.gtab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.gtab').forEach(b => b.classList.remove('on'));
+        document.querySelectorAll('.gift-panel').forEach(p => p.classList.add('hidden'));
+        btn.classList.add('on');
+        document.getElementById(btn.dataset.target)?.classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('gift-search')?.addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.gp-gift-card').forEach(card => {
+        card.style.display = card.dataset.name.includes(q) ? '' : 'none';
+      });
+    });
+  </script>
+</body>
+</html>

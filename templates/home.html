@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Início · Nosso Casamento{% endblock %}
+
+{% block hero %}
+<style>
+  .home-hero-v2 {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: clamp(32px, 4.5vw, 48px) clamp(22px, 3.5vw, 42px);
+    margin-bottom: 26px;
+    background:
+      radial-gradient(circle at 88% 18%, rgba(94, 115, 91, 0.38) 0%, transparent 52%),
+      radial-gradient(circle at 12% 88%, rgba(63, 82, 61, 0.44) 0%, transparent 55%),
+      linear-gradient(135deg, #1B241A 0%, #2C362B 52%, #3D503B 100%);
+    color: #FFFFFF;
+    box-shadow: 0 16px 36px rgba(27, 36, 26, 0.16);
+  }
+
+  .home-hero-v2.has-photo {
+    background-image:
+      linear-gradient(108deg, rgba(22, 31, 21, 0.86) 0%, rgba(35, 48, 34, 0.72) 55%, rgba(44, 54, 43, 0.56) 100%),
+      var(--hero-bg);
+    background-size: cover;
+    background-position: center;
+  }
+
+  .home-edit-v2 {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 3;
+    font-size: 12px;
+    padding: 7px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    border: 1px solid rgba(232, 239, 230, 0.3);
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .home-edit-v2:hover {
+    background: rgba(255, 255, 255, 0.24);
+    border-color: #FFFFFF;
+  }
+
+  .home-grid-v2 {
+    display: grid;
+    grid-template-columns: 1.15fr auto;
+    gap: 28px;
+    align-items: center;
+  }
+
+  .home-eyebrow-v2 {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 99px;
+    background: rgba(232, 239, 230, 0.14);
+    border: 1px solid rgba(232, 239, 230, 0.28);
+    color: #E8EFE6;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .home-info-v2 h1 {
+    font-size: clamp(32px, 4.2vw, 48px);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+    color: #FFFFFF;
+    margin: 0;
+  }
+
+  .home-info-v2 h1 em {
+    font-family: "Cormorant Garamond", Georgia, serif;
+    font-style: italic;
+    font-weight: 600;
+    color: #C7D9C3;
+    padding: 0 5px;
+  }
+
+  .home-date-v2 {
+    margin-top: 10px;
+    font-size: 16px;
+    color: #DCE6D9;
+    font-weight: 500;
+  }
+
+  .home-note-v2 {
+    margin: 12px 0 0;
+    font-size: 14.5px;
+    color: rgba(232, 239, 230, 0.85);
+    max-width: 480px;
+  }
+
+  /* Cartão de Contagem Regressiva idêntico ao da Tela dos Convidados */
+  .home-cd-box {
+    background: linear-gradient(145deg, rgba(27, 36, 26, 0.82) 0%, rgba(44, 54, 43, 0.88) 100%);
+    border: 1px solid rgba(199, 217, 195, 0.28);
+    border-radius: 22px;
+    padding: 24px 28px;
+    box-shadow: 0 20px 44px rgba(12, 18, 11, 0.32);
+    backdrop-filter: blur(12px);
+    text-align: center;
+  }
+
+  .home-cd-title {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: #C7D9C3;
+    margin-bottom: 14px;
+  }
+
+  .home-cd-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+
+  .home-cd-item b {
+    display: block;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: clamp(28px, 3vw, 38px);
+    font-weight: 800;
+    line-height: 1;
+    color: #FFFFFF;
+  }
+
+  .home-cd-item span {
+    display: block;
+    font-size: 11.5px;
+    color: #C7D9C3;
+    margin-top: 6px;
+    font-weight: 500;
+  }
+
+  .home-cd-item.pct b {
+    color: #D9ECD5;
+  }
+
+  .home-cd-sep {
+    width: 1px;
+    height: 36px;
+    background: rgba(199, 217, 195, 0.25);
+  }
+
+  @media (max-width: 1060px) {
+    .home-grid-v2 {
+      grid-template-columns: 1fr;
+      text-align: center;
+      padding-top: 24px;
+    }
+    .home-note-v2 { margin-left: auto; margin-right: auto; }
+    .home-cd-box { max-width: 480px; margin: 0 auto; width: 100%; }
+  }
+
+  @media (max-width: 520px) {
+    .home-cd-box { padding: 18px 12px; }
+    .home-cd-row { gap: 11px; }
+  }
+</style>
+
+<section class="home-hero-v2 {{ 'has-photo' if cfg.bg_photo }}" {% if cfg.bg_photo %}style="--hero-bg: url('{{ cfg.bg_photo }}')"{% endif %}>
+  <button type="button" class="home-edit-v2" data-act="couple" data-cfg='{{ cfg|tojson }}'>
+    <span class="btn-ico">{{ SVG.edit }}</span> Editar dados e foto
+  </button>
+
+  <div class="home-grid-v2">
+    <div class="home-info-v2">
+      <span class="home-eyebrow-v2">Nosso Casamento</span>
+      <h1>{{ cfg.a or "Noivo(a)" }} <em>&</em> {{ cfg.b or "Noivo(a)" }}</h1>
+
+      {% if longdate or cfg.place %}
+        <div class="home-date-v2">
+          {% if longdate %}<span>{{ longdate }}</span>{% endif %}
+          {% if longdate and cfg.place %}<span style="color:#C2A878;margin:0 8px;">✦</span>{% endif %}
+          {% if cfg.place %}<span>{{ cfg.place }}</span>{% endif %}
+        </div>
+      {% endif %}
+
+      {% if cfg.note %}
+        <p class="home-note-v2">“{{ cfg.note }}”</p>
+      {% endif %}
+    </div>
+
+    <div class="home-cd-box">
+      <span class="home-cd-title">Faltam apenas</span>
+      {% if days > 0 %}
+        <div class="home-cd-row">
+          <div class="home-cd-item">
+            <b>{{ days }}</b>
+            <span>dias</span>
+          </div>
+          <div class="home-cd-sep"></div>
+          <div class="home-cd-item">
+            <b>{{ days // 7 }}</b>
+            <span>semanas</span>
+          </div>
+          <div class="home-cd-sep"></div>
+          <div class="home-cd-item">
+            <b>{{ days % 7 }}</b>
+            <span>dias avulsos</span>
+          </div>
+          <div class="home-cd-sep"></div>
+          <div class="home-cd-item pct">
+            <b>{{ pct }}%</b>
+            <span>concluído</span>
+          </div>
+        </div>
+      {% elif days == 0 %}
+        <div style="font-size:26px;font-weight:800;">É hoje! · {{ pct }}% concluído</div>
+      {% else %}
+        <div style="font-size:26px;font-weight:800;">Casados · {{ pct }}% concluído</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block main %}
+{% if nxt %}
+  <div class="sec">Próximas tarefas</div>
+  {% for i in nxt %}
+    <div class="row">
+      <form method="post" action="{{ url_for('item_toggle', iid=i.id) }}">
+        <button class="ck" aria-label="Concluir">{{ SVG.check }}</button>
+      </form>
+      <div class="tx">
+        <b>{{ i.t }}</b>
+        <small>{{ i.screen }}{% if i.note %} · {{ i.note }}{% endif %}</small>
+      </div>
+      {% if i.date %}
+        <span class="chip {{ 'late' if i.late }}">{{ i.date|dm }}</span>
+      {% endif %}
+    </div>
+  {% endfor %}
+{% endif %}
+
+<div class="sec">Atalhos do planejamento</div>
+<div class="grid">
+  {% for s in screens %}
+    <a class="card" href="{{ url_for('tela', sid=s.id) }}">
+      <div class="card-ico">{{ s.type|icon_svg }}</div>
+      <b>{{ s.name }}</b>
+      <small>{{ summaries[s.id] }}</small>
+    </a>
+  {% endfor %}
+</div>
+{% endblock %}
