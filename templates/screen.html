@@ -30,113 +30,143 @@
   </div>
 </div>
 
-{% if s.type == 'notes' %}
-  <form method="post" action="{{ url_for('tela_notas', sid=s.id) }}">
-    <textarea name="text" rows="16" placeholder="Escreva aqui o que quiser…">{{ s.text }}</textarea>
-    <div class="btns"><button class="btn">Salvar anotações</button></div>
-  </form>
-{% elif not items %}
-  <div class="empty">Nada por aqui ainda. Toque em “＋ Adicionar” para começar.</div>
-{% elif s.type == 'tasks' %}
-  <div class="bar"><i style="width:{{ pct }}%"></i></div><small>{{ summary }}</small>
-  {% for cat, lst in groups %}
-    <div class="sec">{{ cat }}</div>
-    {% for i in lst %}
-      <div class="row {{ 'dn' if i.done }}">
-        <form method="post" action="{{ url_for('item_toggle', iid=i.id) }}"><button class="ck" aria-label="Concluir">{{ SVG.check }}</button></form>
-        <div class="tx"><b>{{ i.t }}</b>{% if i.note %}<small>{{ i.note }}</small>{% endif %}</div>
-        {% if i.date %}<span class="chip {{ 'late' if i.late }}">{{ i.date|dm }}</span>{% endif %}
+{% if s.type == 'budget' and budget_locked %}
+  <div class="card" style="max-width: 420px; margin: 28px auto;">
+    <h3>Senha do orçamento</h3>
+    <p class="muted-p">Digite a senha para acessar os valores e itens do orçamento.</p>
+
+    {% if budget_error %}
+      <div class="banner-err" style="margin-bottom: 14px;">
+        Senha incorreta. Tente novamente.
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('tela', sid=s.id) }}">
+      <label>
+        Senha
+        <input type="password" name="budget_password" placeholder="Digite a senha" autofocus required>
+      </label>
+      <div class="btns">
+        <button type="submit" class="btn">Entrar</button>
+        <a href="{{ url_for('home') }}" class="btn ghost">Voltar</a>
+      </div>
+    </form>
+  </div>
+{% else %}
+  {% if s.type == 'budget' %}
+    <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+      <a href="{{ url_for('tela', sid=s.id, bloquear=1) }}" class="btn ghost">Bloquear orçamento</a>
+    </div>
+  {% endif %}
+
+  {% if s.type == 'notes' %}
+    <form method="post" action="{{ url_for('tela_notas', sid=s.id) }}">
+      <textarea name="text" rows="16" placeholder="Escreva aqui o que quiser…">{{ s.text }}</textarea>
+      <div class="btns"><button class="btn">Salvar anotações</button></div>
+    </form>
+  {% elif not items %}
+    <div class="empty">Nada por aqui ainda. Toque em “＋ Adicionar” para começar.</div>
+  {% elif s.type == 'tasks' %}
+    <div class="bar"><i style="width:{{ pct }}%"></i></div><small>{{ summary }}</small>
+    {% for cat, lst in groups %}
+      <div class="sec">{{ cat }}</div>
+      {% for i in lst %}
+        <div class="row {{ 'dn' if i.done }}">
+          <form method="post" action="{{ url_for('item_toggle', iid=i.id) }}"><button class="ck" aria-label="Concluir">{{ SVG.check }}</button></form>
+          <div class="tx"><b>{{ i.t }}</b>{% if i.note %}<small>{{ i.note }}</small>{% endif %}</div>
+          {% if i.date %}<span class="chip {{ 'late' if i.late }}">{{ i.date|dm }}</span>{% endif %}
+          {{ edit(i) }}
+        </div>
+      {% endfor %}
+    {% endfor %}
+  {% elif s.type == 'gifts' %}
+    {{ stats_row() }}
+    {% for i in items %}
+      <div class="row {{ 'dn' if i.st == 2 }}">
+        <div class="tx"><b>{{ i.name }}{% if i.qty > 1 %} × {{ i.qty }}{% endif %}</b>
+          <small>{{ [i.price|brl if i.price else '', i.link, ('de ' ~ i.who) if i.who else '']|select|join(' · ') }}</small></div>
+        <form method="post" action="{{ url_for('item_ciclar', iid=i.id) }}"><button class="pill s{{ i.st }}">{{ i.status }}</button></form>
         {{ edit(i) }}
       </div>
     {% endfor %}
-  {% endfor %}
-{% elif s.type == 'gifts' %}
-  {{ stats_row() }}
-  {% for i in items %}
-    <div class="row {{ 'dn' if i.st == 2 }}">
-      <div class="tx"><b>{{ i.name }}{% if i.qty > 1 %} × {{ i.qty }}{% endif %}</b>
-        <small>{{ [i.price|brl if i.price else '', i.link, ('de ' ~ i.who) if i.who else '']|select|join(' · ') }}</small></div>
-      <form method="post" action="{{ url_for('item_ciclar', iid=i.id) }}"><button class="pill s{{ i.st }}">{{ i.status }}</button></form>
-      {{ edit(i) }}
-    </div>
-  {% endfor %}
-{% elif s.type == 'budget' %}
-  {{ stats_row() }}
-  {% for i in items %}
-    <div class="row">
-      <div class="tx"><b>{{ i.name }}</b><small>{{ i.paid|brl }} de {{ i.planned|brl }}{% if i.note %} · {{ i.note }}{% endif %}</small>
-        <div class="bar"><i style="width:{{ i.pct }}%"></i></div></div>
-      {{ edit(i) }}
-    </div>
-  {% endfor %}
-{% elif s.type == 'guests' %}
-  {{ stats_row() }}
-  {% for i in items %}
-    {% set extras_txt = [] %}
-    {% if i.extra_answers %}
-      {% for k, v in i.extra_answers.items() %}
-        {% set _ = extras_txt.append(k ~ ': ' ~ v) %}
-      {% endfor %}
-    {% endif %}
-    <div class="row">
-      <div class="tx">
-        <b>{{ i.name }}{% if i.comp_count %} <span class="qty-tag">+{{ i.comp_count }}</span>{% endif %}</b>
-        <small>{{ [i.group, ('Acompanhantes: ' ~ i.companions) if i.companions else '', extras_txt|join(' · ')]|select|join(' · ') }}</small>
+  {% elif s.type == 'budget' %}
+    {{ stats_row() }}
+    {% for i in items %}
+      <div class="row">
+        <div class="tx"><b>{{ i.name }}</b><small>{{ i.paid|brl }} de {{ i.planned|brl }}{% if i.note %} · {{ i.note }}{% endif %}</small>
+          <div class="bar"><i style="width:{{ i.pct }}%"></i></div></div>
+        {{ edit(i) }}
       </div>
-      <form method="post" action="{{ url_for('item_ciclar', iid=i.id) }}"><button class="pill s{{ i.st }}">{{ i.status }}</button></form>
-      {{ edit(i) }}
-    </div>
-  {% endfor %}
-{% endif %}
+    {% endfor %}
+  {% elif s.type == 'guests' %}
+    {{ stats_row() }}
+    {% for i in items %}
+      {% set extras_txt = [] %}
+      {% if i.extra_answers %}
+        {% for k, v in i.extra_answers.items() %}
+          {% set _ = extras_txt.append(k ~ ': ' ~ v) %}
+        {% endfor %}
+      {% endif %}
+      <div class="row">
+        <div class="tx">
+          <b>{{ i.name }}{% if i.comp_count %} <span class="qty-tag">+{{ i.comp_count }}</span>{% endif %}</b>
+          <small>{{ [i.group, ('Acompanhantes: ' ~ i.companions) if i.companions else '', extras_txt|join(' · ')]|select|join(' · ') }}</small>
+        </div>
+        <form method="post" action="{{ url_for('item_ciclar', iid=i.id) }}"><button class="pill s{{ i.st }}">{{ i.status }}</button></form>
+        {{ edit(i) }}
+      </div>
+    {% endfor %}
+  {% endif %}
 
-{% if s.type == 'guests' %}
-<script>
-  document.addEventListener('click', (e) => {
-    const trigger = e.target.closest('[data-act="new"][data-type="guests"], [data-act="item"][data-type="guests"]');
-    if (!trigger) return;
+  {% if s.type == 'guests' %}
+  <script>
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-act="new"][data-type="guests"], [data-act="item"][data-type="guests"]');
+      if (!trigger) return;
 
-    setTimeout(() => {
-      const compInput = document.querySelector('#dlg-fields [name="companions"]');
-      if (!compInput) return;
+      setTimeout(() => {
+        const compInput = document.querySelector('#dlg-fields [name="companions"]');
+        if (!compInput) return;
 
-      const existingVal = compInput.value || '';
-      const existingNames = existingVal.split(',').map(s => s.trim()).filter(Boolean);
-      const label = compInput.closest('label');
+        const existingVal = compInput.value || '';
+        const existingNames = existingVal.split(',').map(s => s.trim()).filter(Boolean);
+        const label = compInput.closest('label');
 
-      const box = document.createElement('div');
-      box.className = 'companions-box';
-      box.innerHTML = `
-        <label style="margin-bottom:6px">Nomes dos acompanhantes</label>
-        <div id="dlg-comp-list"></div>
-        <button type="button" class="btn ghost" id="dlg-add-comp" style="width:100%; font-size:13px; margin-bottom:12px;">
-          ＋ Adicionar nome de acompanhante
-        </button>
-      `;
-      label.replaceWith(box);
-
-      const listEl = box.querySelector('#dlg-comp-list');
-      const addRow = (val = '') => {
-        const row = document.createElement('div');
-        row.className = 'comp-input-row';
-        row.innerHTML = `
-          <input type="text" name="companions[]" value="${val.replace(/"/g, '"')}" placeholder="Nome completo do acompanhante">
-          <button type="button" class="ed" title="Remover" onclick="this.parentElement.remove()">✕</button>
+        const box = document.createElement('div');
+        box.className = 'companions-box';
+        box.innerHTML = `
+          <label style="margin-bottom:6px">Nomes dos acompanhantes</label>
+          <div id="dlg-comp-list"></div>
+          <button type="button" class="btn ghost" id="dlg-add-comp" style="width:100%; font-size:13px; margin-bottom:12px;">
+            ＋ Adicionar nome de acompanhante
+          </button>
         `;
-        listEl.appendChild(row);
-      };
+        label.replaceWith(box);
 
-      if (existingNames.length) {
-        existingNames.forEach(n => addRow(n));
-      } else {
-        addRow('');
-      }
+        const listEl = box.querySelector('#dlg-comp-list');
+        const addRow = (val = '') => {
+          const row = document.createElement('div');
+          row.className = 'comp-input-row';
+          row.innerHTML = `
+            <input type="text" name="companions[]" value="${val.replace(/"/g, '"')}" placeholder="Nome completo do acompanhante">
+            <button type="button" class="ed" title="Remover" onclick="this.parentElement.remove()">✕</button>
+          `;
+          listEl.appendChild(row);
+        };
 
-      box.querySelector('#dlg-add-comp').addEventListener('click', () => {
-        addRow('');
-        listEl.lastElementChild?.querySelector('input')?.focus();
-      });
-    }, 0);
-  });
-</script>
+        if (existingNames.length) {
+          existingNames.forEach(n => addRow(n));
+        } else {
+          addRow('');
+        }
+
+        box.querySelector('#dlg-add-comp').addEventListener('click', () => {
+          addRow('');
+          listEl.lastElementChild?.querySelector('input')?.focus();
+        });
+      }, 0);
+    });
+  </script>
+  {% endif %}
 {% endif %}
 {% endblock %}

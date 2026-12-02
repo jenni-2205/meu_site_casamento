@@ -5,11 +5,13 @@ import time
 from datetime import date
 from werkzeug.utils import secure_filename
 
-from flask import Flask, abort, g, redirect, render_template, request, url_for
+from flask import Flask, abort, g, redirect, render_template, request, url_for, session
 from markupsafe import Markup
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
+app.secret_key = os.environ.get("SECRET_KEY", "casamento-flask-secret-020324")
+BUDGET_PASSWORD = os.environ.get("BUDGET_PASSWORD", "020324")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB = os.path.join(BASE_DIR, "casamento.db")
 UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads")
@@ -349,11 +351,12 @@ def home():
                            summaries={s["id"]: summary(s) for s in all_screens()})
 
 
-@app.route("/tela/<int:sid>")
+@app.route("/tela/<int:sid>", methods=["GET", "POST"])
 def tela(sid):
     s = get_screen(sid)
     t = s["type"]
     its, ctx, today = items_of(sid), {}, date.today().isoformat()
+
     if t == "tasks":
         hide = request.args.get("ocultar") == "1"
         for i in its:
@@ -362,29 +365,74 @@ def tela(sid):
         groups = {}
         for i in lst:
             groups.setdefault(i.get("cat") or "Outras", []).append(i)
-        ctx = {"hide": hide, "groups": groups.items(), "summary": summary(s),
-               "pct": round(sum(i["done"] for i in its) / len(its) * 100) if its else 0}
+        ctx = {
+            "hide": hide,
+            "groups": groups.items(),
+            "summary": summary(s),
+            "pct": round(sum(i["done"] for i in its) / len(its) * 100) if its else 0,
+        }
     elif t == "gifts":
         for i in its:
             i["st"] = ["Quero", "Reservado", "Ganhei"].index(i["status"])
-        ctx = {"stats": [(len(its), "itens"), (sum(i["st"] == 2 for i in its), "ganhos"),
-                         (sum(i["st"] == 1 for i in its), "reservados")]}
+        ctx = {
+            "stats": [
+                (len(its), "itens"),
+                (sum(i["st"] == 2 for i in its), "ganhos"),
+                (sum(i["st"] == 1 for i in its), "reservados"),
+            ]
+        }
     elif t == "budget":
+        if request.args.get("bloquear") == "1":
+            session.pop("budget_unlocked", None)
+            return redirect(url_for("tela", sid=sid))
+
+        budget_error = False
+        if request.method == "POST":
+            if (request.form.get("budget_password") or "").strip() == BUDGET_PASSWORD:
+                session["budget_unlocked"] = True
+                return redirect(url_for("tela", sid=sid))
+            budget_error = True
+
+        if not session.get("budget_unlocked"):
+            return render_template(
+                "screen.html",
+                s=s,
+                items=[],
+                cur=sid,
+                budget_locked=True,
+                budget_error=budget_error,
+                stats=[],
+            )
+
         p, q = sum(i["planned"] for i in its), sum(i["paid"] for i in its)
         for i in its:
             i["pct"] = min(100, i["paid"] / i["planned"] * 100) if i["planned"] else 0
-        ctx = {"stats": [(brl(p), "previsto"), (brl(q), "pago"), (brl(max(p - q, 0)), "falta pagar")]}
+        ctx = {
+            "stats": [
+                (brl(p), "previsto"),
+                (brl(q), "pago"),
+                (brl(max(p - q, 0)), "falta pagar"),
+            ],
+            "budget_locked": False,
+            "budget_error": False,
+        }
     elif t == "guests":
         for i in its:
             i["st"] = {"Pendente": 0, "Não vem": 1, "Confirmado": 2}[i["status"]]
             i["comp_count"] = count_companions(i)
             if isinstance(i.get("companions"), list):
                 i["companions"] = ", ".join(i["companions"])
-        ctx = {"stats": [(sum(1 + i["comp_count"] for i in its), "pessoas no total"),
-                         (sum(1 + i["comp_count"] for i in its if i["st"] == 2), "confirmadas"),
-                         (sum(i["st"] == 0 for i in its), "sem resposta")]}
-    return render_template("screen.html", s=s, items=its, cur=sid, **ctx)
+        ctx = {
+            "stats": [
+                (sum(1 + i["comp_count"] for i in its), "pessoas no total"),
+                (sum(1 + i["comp_count"] for i in its if i["st"] == 2), "confirmadas"),
+                (sum(i["st"] == 0 for i in its), "sem resposta"),
+            ]
+        }
 
+    ctx.setdefault("budget_locked", False)
+    ctx.setdefault("budget_error", False)
+    return render_template("screen.html", s=s, items=its, cur=sid, **ctx)
 
 @app.post("/casal")
 def casal():
@@ -530,6 +578,8 @@ def tela_notas(sid):
 
 @app.post("/tela/<int:sid>/item")
 def item_novo(sid):
+    if get_screen(sid)["type"] == "budget" and not session.get("budget_unlocked"):
+        return redirect(url_for("tela", sid=sid))
     data = parse(get_screen(sid)["type"])
     if any(data.values()):
         db().execute("INSERT INTO items(screen_id,data) VALUES (?,?)", (sid, json.dumps(data, ensure_ascii=False)))
@@ -540,6 +590,8 @@ def item_novo(sid):
 @app.post("/item/<int:iid>/editar")
 def item_editar(iid):
     r = item_row(iid)
+    if get_screen(r["screen_id"])["type"] == "budget" and not session.get("budget_unlocked"):
+        return redirect(url_for("tela", sid=r["screen_id"]))
     old_data = json.loads(r["data"])
     new_data = parse(r["type"])
     if "extra_answers" in old_data:
@@ -551,7 +603,9 @@ def item_editar(iid):
 
 @app.post("/item/<int:iid>/excluir")
 def item_excluir(iid):
-    item_row(iid)
+    r = item_row(iid)
+    if get_screen(r["screen_id"])["type"] == "budget" and not session.get("budget_unlocked"):
+        return redirect(url_for("tela", sid=r["screen_id"]))
     db().execute("DELETE FROM items WHERE id=?", (iid,))
     db().commit()
     return back()
